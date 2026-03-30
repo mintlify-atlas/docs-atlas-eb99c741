@@ -1,0 +1,133 @@
+---
+title: "Authentication"
+description: "Connect TicketLens to Jira Cloud, Server, or Data Center using API tokens or Personal Access Tokens."
+---
+
+TicketLens supports all three Jira deployment types. The auth method is auto-detected from the URL during `ticketlens init` and stored per profile.
+
+| Deployment | API version | Auth method |
+|---|---|---|
+| Jira Cloud (`*.atlassian.net`) | REST v3 | Email + API token |
+| Jira Server (self-hosted) | REST v2 | PAT or Basic (username + password) |
+| Jira Data Center | REST v2 | PAT or Basic (username + password) |
+
+## Auto-detection
+
+When you enter a URL during `ticketlens init`, TicketLens checks whether it matches `*.atlassian.net`. If it does, the auth type is set to `cloud` automatically and you are prompted for email and API token. For any other URL, you choose between PAT and Basic auth.
+
+You never need to set the auth type manually.
+
+## Setup
+
+<Tabs>
+  <Tab title="Cloud">
+    Jira Cloud requires your Atlassian account email and an API token.
+
+    **Generate an API token:**
+
+    1. Go to [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens).
+    2. Click **Create API token**.
+    3. Give it a label (e.g. "TicketLens") and copy the token.
+
+    **Run the wizard:**
+
+    ```bash
+    ticketlens init
+    ```
+
+    When prompted for the Jira URL, enter your `*.atlassian.net` address. The wizard detects Cloud and asks for:
+
+    - **Email** — your Atlassian account email
+    - **API token** — the token you generated above (input is masked)
+
+    The wizard runs a live connection test before saving.
+  </Tab>
+  <Tab title="Server / Data Center">
+    Self-hosted Jira supports two auth methods. Personal Access Tokens are recommended — they can be revoked independently of your password.
+
+    **PAT (recommended):**
+
+    1. In Jira, go to your profile → **Personal Access Tokens**.
+    2. Click **Create token**, give it a name, and copy the value.
+
+    **Basic auth:**
+
+    Use your Jira username and password. Note that some Jira Server configurations disable Basic auth or require it over HTTPS only.
+
+    **Run the wizard:**
+
+    ```bash
+    ticketlens init
+    ```
+
+    Enter your server URL. The wizard presents an auth type selector:
+
+    - **Personal access token** — paste your PAT (input is masked)
+    - **Basic auth** — enter username and password
+
+    The wizard runs a live connection test before saving.
+
+    <Warning>
+      Basic auth transmits credentials with every request. Use PAT where possible, and always connect over HTTPS.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Credential storage
+
+Credentials are stored separately from profile settings:
+
+- **Profile settings** (URL, auth type, email): `~/.ticketlens/profiles.json`
+- **Credentials** (API tokens, PATs): `~/.ticketlens/credentials.json`
+
+Both files are created with permissions `chmod 600` (owner read/write only).
+
+**Example credentials.json:**
+
+```json
+{
+  "myteam": { "apiToken": "your-atlassian-api-token" },
+  "client":  { "pat": "your-jira-server-pat" }
+}
+```
+
+The key in `credentials.json` matches the profile name. Cloud profiles store `apiToken`; Server/DC PAT profiles store `pat`.
+
+<Warning>
+  Do not commit `~/.ticketlens/credentials.json` to version control. The file lives in your home directory by design and is never inside a project repository.
+</Warning>
+
+## Environment variable fallback
+
+If no profiles are configured, TicketLens falls back to environment variables:
+
+| Variable | Description |
+|---|---|
+| `JIRA_BASE_URL` | Full Jira URL, e.g. `https://myteam.atlassian.net` |
+| `JIRA_EMAIL` | Atlassian account email (Cloud) or username (Server basic auth) |
+| `JIRA_API_TOKEN` | API token (Cloud) or password (Basic auth) |
+| `JIRA_PAT` | Personal Access Token (Server/DC) |
+
+<Note>
+  Environment variables are only used when no matching profile is found. If you pass `--profile=NAME` and the profile does not exist, TicketLens exits with an error rather than falling back to env vars.
+</Note>
+
+This makes it straightforward to use TicketLens in CI/CD pipelines or scripted environments without creating a profile file:
+
+```bash
+export JIRA_BASE_URL="https://myteam.atlassian.net"
+export JIRA_EMAIL="bot@myteam.com"
+export JIRA_API_TOKEN="your-api-token"
+
+ticketlens PROJ-123 --plain > brief.md
+```
+
+## Updating credentials
+
+To update a stored token or switch auth type:
+
+```bash
+ticketlens config --profile=myteam
+```
+
+The wizard pre-fills all current values. If you leave the token field empty, the existing credential is kept. The credentials file is only written when the token actually changes.

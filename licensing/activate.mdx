@@ -1,0 +1,133 @@
+---
+title: "Activate a license"
+description: "Activate a Pro or Team license key to unlock advanced TicketLens features."
+---
+
+## Get a license key
+
+Purchase a Pro or Team license at [ticketlens.dev/pricing](https://ticketlens.dev/pricing). After checkout, your license key is emailed to you and available in your customer portal.
+
+## Activate
+
+<Steps>
+  <Step title="Run the activate command">
+    Pass your license key to the `activate` subcommand:
+
+    ```bash
+    ticketlens activate <LICENSE-KEY>
+    ```
+
+    On success, TicketLens confirms your tier and the email address associated with the license:
+
+    ```
+      ✔ License activated
+
+      Tier:   pro
+      Email:  you@example.com
+    ```
+
+    The key is stored in `~/.ticketlens/license.json` (mode `0600`) and validated against the LemonSqueezy API.
+  </Step>
+  <Step title="Verify the license status">
+    Check your current tier and validation date at any time:
+
+    ```bash
+    ticketlens license
+    ```
+
+    See [License status indicators](#license-status-indicators) below for the possible outputs.
+  </Step>
+</Steps>
+
+## License storage and revalidation
+
+| Detail | Value |
+|---|---|
+| Stored at | `~/.ticketlens/license.json` |
+| File permissions | `0600` (owner read/write only) |
+| Revalidation cadence | Every 7 days, silently at CLI startup |
+| Grace period | 30 days — license is marked inactive if not revalidated within this window |
+
+TicketLens revalidates your license in the background each time you run a command, provided 7 or more days have passed since the last validation. No action is required on your part while you have network access.
+
+<Note>
+  If you are offline for an extended period, TicketLens will continue to honour your license for up to 30 days after the last successful validation. After 30 days the license is marked inactive until you revalidate.
+</Note>
+
+## License status indicators
+
+Run `ticketlens license` to see one of four states.
+
+**License active**
+
+```
+  ● License active
+
+  Tier:       pro
+  Email:      you@example.com
+  Validated:  2025-06-01
+```
+
+A green `●` indicates your license is valid and within the grace period.
+
+---
+
+**Revalidation pending**
+
+```
+  ● License active
+
+  Tier:       pro
+  Email:      you@example.com
+  Validated:  2025-05-20
+  ⚠  Revalidation pending — last checked 12 days ago
+     Run: ticketlens activate <KEY> to refresh
+```
+
+A yellow `⚠` appears alongside an otherwise active license when revalidation has not completed in over 7 days. The license remains active until the 30-day grace period ends.
+
+<Tip>
+  If background revalidation is not completing — for example in an air-gapped environment — run `ticketlens activate <KEY>` manually to reset the validation timestamp.
+</Tip>
+
+---
+
+**License expired**
+
+```
+  ● License expired
+
+  Tier:   pro
+  Email:  you@example.com
+
+  Renew:  ticketlens activate <LICENSE-KEY>
+```
+
+A yellow `●` indicates the subscription has lapsed. Run `ticketlens activate <KEY>` with a valid key to restore access.
+
+---
+
+**Free tier**
+
+```
+  ● Free tier
+
+  Unlock Pro features with a license key:
+    ticketlens activate <LICENSE-KEY>
+```
+
+A dim `●` indicates no license is present. All free-tier features remain fully available.
+
+## If your license expires
+
+Re-run the activate command with a current license key:
+
+```bash
+ticketlens activate <LICENSE-KEY>
+```
+
+If you need to retrieve your key, log in to the customer portal linked in your original purchase email, or visit [ticketlens.dev/pricing](https://ticketlens.dev/pricing).
+
+<Warning>
+  Letting the 30-day grace period lapse without revalidation will mark your license inactive and disable Pro or Team features until you run `ticketlens activate` again. Free-tier commands are unaffected.
+</Warning>

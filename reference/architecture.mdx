@@ -1,0 +1,172 @@
+---
+title: "Architecture"
+description: "How TicketLens works — module layout, data flow, and design principles."
+---
+
+TicketLens is a local-first CLI tool. All ticket processing happens on your machine. No data is sent to any relay, cloud service, or third party — the only outbound connections are to your own Jira instance.
+
+---
+
+## Entry point
+
+The CLI entry point is `bin/ticketlens.mjs`. On startup it:
+
+1. Reads `process.argv` and calls `parseCommand` from `lib/cli.mjs`
+2. Silently revalidates the license key if it has not been checked in more than 7 days
+3. Dispatches to the appropriate module via a `switch` on the resolved command name
+
+```js
+// bin/ticketlens.mjs (simplified)
+const { command, args: cmdArgs } = parseCommand(args);
+revalidateIfStale();
+
+switch (command) {
+  case 'fetch':   runFetch(cmdArgs); break;
+  case 'triage':  runTriage(cmdArgs); break;
+  case 'cache':   runCache(cmdArgs); break;
+  // ...
+}
+```
+
+---
+
+## Module map
+
+<AccordionGroup>
+  <Accordion title="Orchestrators">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | CLI entry point | `bin/ticketlens.mjs` | Argument parsing, command dispatch |
+    | Fetch orchestrator | `skills/jtb/scripts/fetch-ticket.mjs` | Single ticket fetch — coordinates client, cache, assembler, attachments |
+    | Triage orchestrator | `skills/jtb/scripts/fetch-my-tickets.mjs` | Assigned ticket scan — fetches, scores, and renders the triage table |
+  </Accordion>
+  <Accordion title="Jira and network">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | Jira API client | `lib/jira-client.mjs` | HTTP requests to Jira Cloud (v3) and Server/DC (v2); handles auth |
+    | ADF converter | `lib/adf-converter.mjs` | Converts Atlassian Document Format JSON to plain text |
+    | Attachment downloader | `lib/attachment-downloader.mjs` | Downloads and stores ticket attachments; enforces 10 MB per-file cap |
+  </Accordion>
+  <Accordion title="Output assembly">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | Brief assembler | `lib/brief-assembler.mjs` | Produces plain markdown output (pipe-safe) |
+    | Styled assembler | `lib/styled-assembler.mjs` | Produces ANSI-colored terminal output |
+    | Table formatter | `lib/table-formatter.mjs` | Plain-text table layout for triage output |
+    | ANSI styling | `lib/ansi.mjs` | Zero-dependency ANSI escape code helpers; respects `NO_COLOR`, `FORCE_COLOR`, `TERM=dumb` |
+  </Accordion>
+  <Accordion title="Profiles and auth">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | Profile resolver | `lib/profile-resolver.mjs` | Reads `profiles.json` and `credentials.json`; resolves connection by flag, prefix, path, default, or env vars |
+    | License | `lib/license.mjs` | License key validation, tier checks, and background revalidation |
+  </Accordion>
+  <Accordion title="Analysis">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | Attention scorer | `lib/attention-scorer.mjs` | Assigns urgency (`needs-response`, `aging`, `clear`) to each ticket for triage |
+    | Code reference parser | `lib/code-ref-parser.mjs` | Extracts file paths, method names, classes, Git SHAs, SVN revisions, branches, and namespaces from ticket text |
+    | VCS detector | `lib/vcs-detector.mjs` | Detects Git, SVN, or Mercurial repositories in the working directory |
+  </Accordion>
+  <Accordion title="Infrastructure">
+    | Module | Path | Responsibility |
+    |--------|------|----------------|
+    | Brief cache | `lib/brief-cache.mjs` | Cache read/write with TTL; depth-aware keying |
+    | CLI parser | `lib/cli.mjs` | Parses `process.argv` and routes to command names |
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Data flow: ticket fetch
+
+```mermaid
+flowchart LR
+    A[ticketlens CNV1-2] --> B[cli.mjs\nparseCommand]
+    B --> C[fetch-ticket.mjs]
+    C --> D{brief-cache.mjs\ncache hit?}
+    D -->|hit| E[stdout]
+    D -->|miss| F[profile-resolver.mjs]
+    F --> G[jira-client.mjs\nJira API]
+    G --> H[adf-converter.mjs]
+    H --> I[code-ref-parser.mjs]
+    I --> J[attachment-downloader.mjs]
+    J --> K[brief-cache.mjs\nwrite cache]
+    K --> L{TTY?}
+    L -->|yes| M[styled-assembler.mjs]
+    L -->|no| N[brief-assembler.mjs]
+    M --> E
+    N --> E
+```
+
+1. `parseCommand` identifies the ticket key and routes to `fetch-ticket.mjs`
+2. `brief-cache.mjs` checks for a cached brief (default 4-hour TTL)
+3. On a cache miss, `profile-resolver.mjs` resolves the Jira connection
+4. `jira-client.mjs` fetches ticket data from Jira Cloud v3 or Server/DC v2
+5. `adf-converter.mjs` converts Atlassian Document Format to plain text
+6. `code-ref-parser.mjs` extracts code references from description and comment text
+7. `attachment-downloader.mjs` downloads attachments (up to 10 MB per file)
+8. `brief-cache.mjs` writes the assembled data to disk
+9. Output is routed to `styled-assembler.mjs` (TTY) or `brief-assembler.mjs` (piped)
+
+On a cache hit, steps 3–8 are skipped and a dim notice is written to stderr.
+
+---
+
+## Data flow: triage
+
+```mermaid
+flowchart LR
+    A[ticketlens triage] --> B[cli.mjs]
+    B --> C[fetch-my-tickets.mjs]
+    C --> D[profile-resolver.mjs]
+    D --> E[jira-client.mjs\nJira API]
+    E --> F[attention-scorer.mjs]
+    F --> G{TTY?}
+    G -->|yes| H[styled-assembler.mjs\nstyleTriageSummary]
+    G -->|no| I[brief-assembler.mjs\nassembleTriageSummary]
+    H --> J[Interactive table]
+    I --> K[stdout]
+```
+
+`fetch-my-tickets.mjs` fetches tickets assigned to the current user (or the `--assignee`) matching the configured triage statuses. Each ticket is scored by `attention-scorer.mjs` into one of three urgency levels: `needs-response`, `aging`, or `clear`. Only actionable tickets are rendered.
+
+---
+
+## File storage
+
+All TicketLens data is stored under `~/.ticketlens/`:
+
+```
+~/.ticketlens/
+├── profiles.json       # Profile config (baseUrl, auth, ticketPrefixes, etc.)
+├── credentials.json    # API tokens and PATs (chmod 600)
+├── license.json        # License key and validation state
+└── cache/
+    ├── PROFILE/
+    │   └── TICKET-KEY/
+    │       └── brief.json   # Cached assembled brief (TTL-aware)
+    └── TICKET-KEY/
+        └── attachment.png   # Downloaded attachments
+```
+
+`profiles.json` and `credentials.json` are written with `chmod 600` (owner-read-only). Credential data is stored separately from profile config so profiles can be shared or inspected without exposing tokens.
+
+---
+
+## Design principles
+
+<CardGroup cols={2}>
+  <Card title="Zero dependencies" icon="package">
+    TicketLens uses only Node.js built-ins. No supply chain risk, no install latency, every line is auditable. New functionality is implemented from scratch in minimal modules — see `ansi.mjs` (30 lines replacing chalk).
+  </Card>
+  <Card title="One module, one job" icon="layers">
+    Each file in `lib/` has a single, named responsibility. New features get new modules with their own test files. Existing modules are not extended with unrelated behavior.
+  </Card>
+  <Card title="TTY-aware output" icon="terminal">
+    Output mode is detected at runtime. Styled ANSI output for interactive terminals; clean markdown for pipes and redirects. Diagnostic messages (spinners, cache notices, errors) always go to stderr so stdout stays pipe-safe.
+  </Card>
+  <Card title="Jira compatibility" icon="server">
+    All Jira-facing code supports both Cloud (REST API v3) and Server/Data Center (REST API v2). Auth is detected from the profile's `auth` field: `cloud` uses email + API token; `server` uses a Personal Access Token.
+  </Card>
+</CardGroup>

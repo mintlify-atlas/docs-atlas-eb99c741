@@ -1,0 +1,211 @@
+---
+title: "All flags"
+description: "Complete reference for every TicketLens command flag and option."
+---
+
+## Global flags
+
+These flags work across most TicketLens commands.
+
+<ParamField query="--profile" type="string">
+  Override the active profile for a single command. Accepts any profile name configured in `~/.ticketlens/profiles.json`.
+
+  ```bash
+  ticketlens CNV1-2 --profile=acme
+  ticketlens triage --profile=acme
+  ```
+</ParamField>
+
+<ParamField query="--plain" type="boolean">
+  Force plain markdown output with no ANSI color codes. Useful when piping output to an LLM, file, or clipboard.
+
+  ```bash
+  ticketlens CNV1-2 --plain
+  ticketlens CNV1-2 --plain | pbcopy
+  ticketlens CNV1-2 --plain > brief.md
+  ```
+</ParamField>
+
+<ParamField query="--help" type="boolean">
+  Show help text for the current command. Available on the root command and on each subcommand.
+
+  ```bash
+  ticketlens --help
+  ticketlens triage --help
+  ticketlens cache clear --help
+  ```
+</ParamField>
+
+<ParamField query="--version" type="boolean">
+  Print the installed TicketLens version and exit.
+
+  ```bash
+  ticketlens --version
+  ```
+</ParamField>
+
+---
+
+## Fetch flags
+
+Used with `ticketlens <TICKET-KEY>` (or the `get` alias).
+
+<ParamField query="--depth" type="number" default="1">
+  Controls how many levels of linked tickets are fetched and included in the brief.
+
+  | Value | Scope |
+  |-------|-------|
+  | `0` | Target ticket only: description, comments, attachments |
+  | `1` | Target ticket + linked ticket descriptions and comments _(default)_ |
+  | `2` | Target + linked + linked-of-linked: key and summary only _(Pro)_ |
+
+  Maximum 15 tickets at any depth. Circular references are handled automatically.
+
+  ```bash
+  ticketlens CNV1-2 --depth=0   # Fast: target only
+  ticketlens CNV1-2 --depth=1   # Default
+  ticketlens CNV1-2 --depth=2   # Deep traversal (Pro)
+  ```
+</ParamField>
+
+<ParamField query="--no-cache" type="boolean">
+  Bypass the brief cache and re-fetch ticket data directly from Jira. Also re-downloads any attachments.
+
+  ```bash
+  ticketlens CNV1-2 --no-cache
+  ```
+
+  <Note>
+    Without this flag, TicketLens serves cached data (4-hour TTL by default). A dim notice appears on stderr when a cache hit occurs: `○ CNV1-2 · from cache (12m ago)  ·  --no-cache to refresh`
+  </Note>
+</ParamField>
+
+<ParamField query="--no-attachments" type="boolean">
+  Skip downloading ticket attachments entirely. The brief still includes attachment metadata (filename and size), but no files are written to disk.
+
+  ```bash
+  ticketlens CNV1-2 --no-attachments
+  ```
+</ParamField>
+
+<ParamField query="--styled" type="boolean">
+  Force ANSI-colored output even when stdout is not a TTY (for example, when piping). The complement of `--plain`.
+
+  ```bash
+  ticketlens CNV1-2 --styled | less -R
+  ```
+</ParamField>
+
+---
+
+## Triage flags
+
+Used with `ticketlens triage`.
+
+<ParamField query="--stale" type="number" default="5">
+  Sets the aging threshold in days. Tickets with no activity for at least this many days are flagged as aging. Unanswered comments older than this threshold are downgraded from "needs response" to "aging" automatically.
+
+  ```bash
+  ticketlens triage --stale=3    # Flag tickets idle for 3+ days
+  ticketlens triage --stale=10   # More lenient threshold
+  ```
+</ParamField>
+
+<ParamField query="--status" type="string">
+  Override which Jira statuses are scanned. Accepts a comma-separated list. Partial matching resolves `QA` to `QA Testing` if that status exists in your Jira instance.
+
+  ```bash
+  ticketlens triage --status="Code Review,QA Testing"
+  ticketlens triage --status="In Progress"
+  ```
+</ParamField>
+
+<ParamField query="--assignee" type="string">
+  Triage another developer's tickets instead of your own. Requires a Team tier license.
+
+  ```bash
+  ticketlens triage --assignee="Jane Dev"
+  ```
+
+  <Badge color="blue">Team</Badge>
+</ParamField>
+
+<ParamField query="--sprint" type="string">
+  Filter triage results to a specific sprint by name. Requires a Team tier license.
+
+  ```bash
+  ticketlens triage --sprint="Sprint 12"
+  ticketlens triage --assignee="Jane Dev" --sprint="Sprint 12"
+  ```
+
+  <Badge color="blue">Team</Badge>
+</ParamField>
+
+<ParamField query="--static" type="boolean">
+  Output a static table and exit instead of opening the interactive navigator. Useful in scripts, CI, or when interactive mode is not desired.
+
+  ```bash
+  ticketlens triage --static
+  ticketlens triage --static --plain > my-tickets.md
+  ```
+</ParamField>
+
+<ParamField query="--export" type="string">
+  Export triage results in the specified format. Accepts `csv` or `json`. Requires a Team tier license.
+
+  ```bash
+  ticketlens triage --export=csv
+  ticketlens triage --export=json
+  ```
+
+  <Note>
+    Export is planned for a future release. The flag appears in help output but is not yet active.
+  </Note>
+
+  <Badge color="blue">Team</Badge>
+</ParamField>
+
+---
+
+## Cache flags
+
+Used with `ticketlens cache clear`.
+
+<ParamField query="--older-than" type="string">
+  Filter cache entries by age before clearing. Accepts a number followed by a unit suffix.
+
+  | Suffix | Unit |
+  |--------|------|
+  | `d` | Days |
+  | `m` | Months (30 days) |
+  | `y` | Years (365 days) |
+
+  ```bash
+  ticketlens cache clear --older-than=7d
+  ticketlens cache clear --older-than=1m
+  ticketlens cache clear --older-than=1y
+  ```
+</ParamField>
+
+<ParamField query="--yes" type="boolean">
+  Skip the interactive confirmation prompt. Safe for use in CI pipelines and scripts.
+
+  ```bash
+  ticketlens cache clear --older-than=30d --yes
+  ```
+</ParamField>
+
+---
+
+## Config flags
+
+Used with `ticketlens config` and `ticketlens delete`.
+
+<ParamField query="--profile" type="string">
+  Target a specific profile when editing config or deleting. Without this flag, `config` operates on the currently active profile.
+
+  ```bash
+  ticketlens config --profile=acme
+  ticketlens delete acme
+  ```
+</ParamField>

@@ -1,97 +1,72 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "TicketLens"
+description: "A local-first Jira CLI that preprocesses ticket context into clean, compressed briefs for AI tools — with zero npm dependencies."
 ---
 
-## Setting up
+TicketLens fetches your Jira tickets and turns them into structured, AI-ready briefs directly on your machine. No cloud relay, no data leaving your terminal, and 60–80% fewer tokens than raw Jira JSON.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Install TicketLens and fetch your first ticket brief in under two minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Commands" icon="terminal" href="/commands/fetch">
+    Explore every command — fetch, triage, cache, and profile management.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Configuration" icon="gear" href="/configuration/profiles">
+    Connect to Jira Cloud, Server, or Data Center with multi-profile support.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Claude Code integration" icon="robot" href="/integrations/claude-code">
+    Use the /jtb slash command to drop ticket context directly into your AI session.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why TicketLens?
 
-Everything you need to create world-class documentation.
+Switching tabs to copy-paste Jira tickets into your AI assistant wastes time and leaks context. TicketLens solves this by running entirely on your machine — no cloud account needed.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Privacy first" icon="shield-halved">
+    Ticket content never leaves your machine. No cloud relay, no data sent to AI providers.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Token-efficient" icon="bolt">
+    Structured briefs cut token usage by 60–80% compared to raw Jira API JSON.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Zero dependencies" icon="circle-check">
+    Runs on Node.js built-ins only. Sub-second install, zero supply chain risk.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Multi-profile" icon="users">
+    Connect multiple Jira instances simultaneously — auto-routed by ticket prefix.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Get started
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Install TicketLens">
+    ```bash
+    npm install -g ticketlens
+    ```
+  </Step>
+  <Step title="Run the setup wizard">
+    ```bash
+    ticketlens init
+    ```
+    The guided wizard connects to your Jira instance, tests credentials, and saves a local profile.
+  </Step>
+  <Step title="Fetch your first ticket">
+    ```bash
+    ticketlens PROJ-123
+    ```
+    TicketLens fetches the ticket, its linked issues, and any attachments — and outputs a structured brief ready for your AI tool.
+  </Step>
+  <Step title="Scan your assigned tickets">
+    ```bash
+    ticketlens triage
+    ```
+    Get an interactive view of all tickets assigned to you, flagged by urgency.
+  </Step>
+</Steps>
+
+<Note>
+  TicketLens works with Jira Cloud, Jira Server, and Jira Data Center. See [Authentication](/configuration/auth) for connection options.
+</Note>

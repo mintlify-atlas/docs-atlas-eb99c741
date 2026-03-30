@@ -1,0 +1,75 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "TicketLens",
+  "projectDescription": "A local-first Jira CLI that preprocesses ticket context into clean, compressed briefs for AI tools — with zero npm dependencies.",
+  "theme": "luma",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "installation"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["configuration/profiles", "configuration/auth", "configuration/multi-profile"]
+          },
+          {
+            "group": "Commands",
+            "pages": ["commands/fetch", "commands/triage", "commands/cache", "commands/profile-management"]
+          },
+          {
+            "group": "Integrations",
+            "pages": ["integrations/claude-code", "integrations/ci-cd"]
+          },
+          {
+            "group": "Plans & Licensing",
+            "pages": ["licensing/overview", "licensing/activate"]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Command Reference",
+            "pages": ["reference/flags", "reference/output-formats", "reference/environment-variables"]
+          },
+          {
+            "group": "Contributing",
+            "pages": ["reference/contributing", "reference/architecture"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Fetch Jira ticket context as clean, structured briefs optimized for AI tools",
+    "Interactive triage scanning of assigned tickets with urgency scoring",
+    "Multi-profile support for connecting multiple Jira instances simultaneously",
+    "60-80% token savings vs. raw Jira JSON via structured brief compression",
+    "Attachment download (images, PDFs, text) for multimodal AI context",
+    "Zero npm dependencies — Node.js built-ins only",
+    "/jtb Claude Code slash command for inline ticket-to-plan workflow",
+    "Depth-aware caching with 4h TTL for offline and fast repeat access"
+  ],
+  "publicApiSurface": [
+    "ticketlens init",
+    "ticketlens <TICKET-KEY> [--depth=N] [--plain] [--profile=NAME] [--no-cache] [--no-attachments]",
+    "ticketlens triage [--stale=N] [--status=X,Y] [--profile=NAME] [--plain] [--static] [--assignee=NAME] [--sprint=NAME]",
+    "ticketlens cache size [--profile=NAME]",
+    "ticketlens cache clear [TICKET-KEY] [--older-than=Nd] [--profile=NAME] [--yes]",
+    "ticketlens config [--profile=NAME]",
+    "ticketlens switch",
+    "ticketlens profiles",
+    "ticketlens delete <PROFILE-NAME>",
+    "ticketlens activate <LICENSE-KEY>",
+    "ticketlens license",
+    "/jtb <TICKET-KEY> [--depth=N] [--plain] [--profile=NAME] [--no-cache] [--no-attachments]"
+  ]
+}

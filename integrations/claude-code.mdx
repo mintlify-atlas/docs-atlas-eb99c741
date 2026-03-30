@@ -1,0 +1,108 @@
+---
+title: "Claude Code (/jtb)"
+description: "Use the /jtb slash command to fetch Jira ticket context directly into your Claude Code AI session."
+---
+
+`/jtb` is a Claude Code slash command that fetches a full Jira ticket brief and drops it into your AI session, then enters plan mode. It runs TicketLens locally — ticket content never leaves your machine.
+
+## Requirements
+
+<Note>
+  You must have [Claude Code](https://claude.ai/code) installed and TicketLens configured before using `/jtb`. Run `ticketlens init` to set up your Jira connection if you haven't already.
+</Note>
+
+## Install
+
+<Steps>
+  <Step title="Install TicketLens and run the setup wizard">
+    ```bash
+    npm install -g ticketlens && ticketlens init
+    ```
+
+    `ticketlens init` walks you through your Jira URL, auth type, and credentials, then runs a live connection test.
+  </Step>
+  <Step title="Copy the slash command skill file">
+    ```bash
+    cp $(npm root -g)/ticketlens/skills/jtb/SKILL.md ~/.claude/commands/jtb.md
+    ```
+  </Step>
+  <Step title="Restart Claude Code">
+    Quit and reopen Claude Code. The `/jtb` command will be available in your session.
+  </Step>
+</Steps>
+
+## Usage
+
+```
+/jtb PROJ-123                    # Fetch ticket + linked issues → plan mode
+/jtb PROJ-123 --depth=0          # Target ticket only (fast)
+/jtb PROJ-123 --depth=2          # Deep linked traversal [Pro]
+/jtb PROJ-123 --profile=acme     # Force a specific profile
+/jtb PROJ-123 --no-attachments   # Skip attachment download
+/jtb PROJ-123 --no-cache         # Re-fetch from Jira
+/jtb triage                      # Scan your assigned tickets
+```
+
+| Flag | Effect |
+|------|--------|
+| `--depth=0` | Target ticket only: description, comments, attachments |
+| `--depth=1` | + linked tickets: descriptions and comments _(default)_ |
+| `--depth=2` | + linked-of-linked: key and summary only _(Pro)_ |
+| `--profile=NAME` | Force a specific configured profile |
+| `--no-attachments` | Skip attachment download entirely |
+| `--no-cache` | Bypass cache and re-fetch from Jira |
+
+## What happens when /jtb runs
+
+After you type `/jtb PROJ-123`, Claude Code executes the following steps automatically:
+
+<Steps>
+  <Step title="Validate Jira connection">
+    Checks for `~/.ticketlens/profiles.json`. If a profile exists, it resolves automatically by ticket prefix, project path, or `--profile` flag. If no profile is configured, it falls back to environment variables (see [Env var fallback](#env-var-fallback)).
+  </Step>
+  <Step title="Fetch the ticket brief">
+    Runs TicketLens to retrieve the ticket description, comments, linked issues, and metadata. The output is a structured markdown TicketBrief — not raw Jira JSON.
+  </Step>
+  <Step title="Read attachments">
+    If the brief includes an `## Attachments` section, each file is read based on type. See [Attachment handling](#attachment-handling) below.
+  </Step>
+  <Step title="Detect VCS context">
+    Scans the current working directory for git, SVN, or Mercurial history. Searches commits and branches for references to the ticket key.
+  </Step>
+  <Step title="Resolve code references">
+    Checks the brief's **Code References** section. For each file path, runs a Glob check. For each class name, runs a Grep for its definition. Notes which references exist locally.
+  </Step>
+  <Step title="Enter plan mode">
+    Presents a full implementation plan based on the ticket brief, linked issue context, VCS history, and resolved code references.
+  </Step>
+</Steps>
+
+## Attachment handling
+
+Attachments are downloaded to `~/.ticketlens/cache/TICKET-KEY/` (10 MB per-file cap). Claude Code reads eligible files before entering plan mode:
+
+| File type | How it's read |
+|-----------|---------------|
+| Images (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`) | Multimodal — Claude receives visual context |
+| PDFs (`.pdf`) | Text extracted and read as context |
+| Text files (`.txt`, `.csv`, `.md`, `.log`) | Raw text read as context |
+| Other files (`.zip`, `.docx`, `.xlsx`, etc.) | Path noted but not read |
+
+## Env var fallback
+
+If no `~/.ticketlens/profiles.json` exists, `/jtb` falls back to environment variables:
+
+```bash
+# Jira Cloud
+export JIRA_BASE_URL=https://yourteam.atlassian.net
+export JIRA_EMAIL=you@yourteam.com
+export JIRA_API_TOKEN=your-api-token
+
+# Jira Server / Data Center
+export JIRA_BASE_URL=https://jira.yourcompany.com
+export JIRA_PAT=your-personal-access-token
+```
+
+<Note>
+  If neither a profile nor env vars are configured, `/jtb` will prompt you to run `ticketlens init` before proceeding.
+</Note>

@@ -1,0 +1,141 @@
+---
+title: "Triage"
+description: "Scan your assigned Jira tickets and surface what needs your attention."
+---
+
+`ticketlens triage` queries Jira for your assigned tickets in the configured statuses, scores each one for urgency, and presents the results. In a TTY, it opens an interactive navigator. With `--plain` or `--static`, it outputs a table you can pipe anywhere.
+
+## Basic usage
+
+```bash
+ticketlens triage
+```
+
+## Badge legend
+
+| Badge | Category | Condition |
+|-------|----------|-----------|
+| `●` red | Needs response | Someone else commented within the last N days |
+| `●` yellow | Aging | Last comment or update is N+ days old |
+
+`--stale=N` controls both thresholds. If a comment that initially triggers "needs response" goes unanswered for longer than N days, the ticket automatically downgrades to "aging".
+
+Comments from known bot accounts are ignored when calculating these badges. This includes Jira Automation, Jenkins, Bamboo, GitHub, GitLab, Bitbucket integrations, and any author whose name contains "bot" or "automation".
+
+## Flags
+
+<ParamField path="query.profile" type="string">
+  Force a specific profile by name. Bypasses the automatic resolution by project path or ticket prefix.
+</ParamField>
+
+<ParamField path="query.stale" type="number" default="5">
+  Number of days used as the threshold for both the "needs response" and "aging" badges. Lower values flag tickets sooner; higher values only surface very stale items.
+
+  ```bash
+  ticketlens triage --stale=3    # Flag tickets after 3 days
+  ticketlens triage --stale=10   # Only flag very stale tickets
+  ```
+</ParamField>
+
+<ParamField path="query.status" type="string">
+  Override the statuses to scan. Accepts a comma-separated list. When omitted, triage uses the `triageStatuses` from your profile, falling back to `In Progress`, `Code Review`, `QA`.
+
+  ```bash
+  ticketlens triage --status="Code Review,QA Testing"
+  ```
+</ParamField>
+
+<ParamField path="query.assignee" type="string">
+  View another team member's tickets instead of your own. Requires a Team license.
+
+  ```bash
+  ticketlens triage --assignee="Jane Dev"
+  ```
+</ParamField>
+
+<ParamField path="query.sprint" type="string">
+  Filter results to a specific sprint by name. Requires a Team license.
+
+  ```bash
+  ticketlens triage --sprint="Sprint 12"
+  ```
+</ParamField>
+
+<ParamField path="query.plain" type="boolean" default="false">
+  Output plain markdown without ANSI color codes. Disables interactive mode. Use this to pipe triage output to a file or LLM tool.
+</ParamField>
+
+<ParamField path="query.static" type="boolean" default="false">
+  Print a static table and exit without entering interactive mode. Useful in terminals that don't support raw mode, or when you want non-interactive output with color intact.
+</ParamField>
+
+<ParamField path="query.export" type="string">
+  Export triage results in the specified format. Accepts `csv` or `json`. Requires a Team license.
+
+  ```bash
+  ticketlens triage --export=csv
+  ticketlens triage --export=json
+  ```
+
+  <Note>
+    Export is planned for a future release (Team tier). The flag appears in help output but is not yet active.
+  </Note>
+
+  <Badge color="blue">Team</Badge>
+</ParamField>
+
+## Interactive mode
+
+When stdout is a TTY and neither `--plain` nor `--static` is set, triage opens an interactive navigator.
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Navigate between tickets |
+| `Enter` | Open the selected ticket in your browser |
+| `p` | Switch profile |
+| `q` / `Esc` | Exit |
+
+Columns adapt to your terminal width automatically.
+
+## Status mismatch auto-fix
+
+If the statuses in your profile don't match Jira's exact casing, triage detects the mismatch, fetches the available statuses from Jira, and shows a diff:
+
+```
+  ~ In progress  →  In Progress
+  ~ QA           →  QA Testing
+
+  Update "myteam" with corrected statuses?  y/N
+```
+
+Confirming updates your profile and reruns triage automatically. In non-TTY mode, triage prints the suggested fix for `~/.ticketlens/profiles.json` instead.
+
+## Pipe examples
+
+<CodeGroup>
+
+```bash save to file
+ticketlens triage --plain > my-tickets.md
+```
+
+```bash morning digest (cron)
+0 9 * * 1-5 ticketlens triage --plain > ~/digest-$(date +%F).md
+```
+
+```bash pipe to LLM tool
+ticketlens triage --plain | llm "Which ticket is most urgent and why?"
+```
+
+```bash combine flags
+ticketlens triage --profile=acme --stale=3 --static
+```
+
+</CodeGroup>
+
+<Tip>
+Use `--assignee` and `--sprint` together to scope a sprint review to a specific teammate's workload.
+
+```bash
+ticketlens triage --assignee="Jane Dev" --sprint="Sprint 12"
+```
+</Tip>

@@ -1,0 +1,122 @@
+---
+title: "Environment variables"
+description: "Use environment variables to configure TicketLens without a profile — useful for CI/CD."
+---
+
+Environment variables let you supply Jira credentials and output preferences without creating a profile. They are the lowest-priority fallback in TicketLens's resolution chain.
+
+<Note>
+  Use environment variables in CI/CD pipelines or single-use scripts where creating a named profile is not practical. For interactive development, `ticketlens init` and named profiles are easier to manage — they support multiple Jira instances, ticket prefix routing, and per-profile triage statuses.
+</Note>
+
+<Warning>
+  Environment variables do **not** override an existing matching profile. If TicketLens resolves a profile (via `--profile` flag, ticket prefix match, project path match, or the default profile), that profile's values are used and env vars are ignored entirely. Env vars are only read when no profile can be resolved.
+</Warning>
+
+---
+
+## Connection variables
+
+<ParamField query="JIRA_BASE_URL" type="string">
+  The full base URL of your Jira instance, including the scheme. Bare hostnames are not accepted here — use the full URL.
+
+  ```bash
+  export JIRA_BASE_URL=https://yourteam.atlassian.net
+  ```
+
+  Used for both Jira Cloud and Jira Server/Data Center instances.
+</ParamField>
+
+<ParamField query="JIRA_EMAIL" type="string">
+  The email address associated with your Jira Cloud account. Used together with `JIRA_API_TOKEN` for Cloud authentication.
+
+  ```bash
+  export JIRA_EMAIL=you@yourteam.com
+  ```
+
+  Not required for Server/DC authentication — use `JIRA_PAT` instead.
+</ParamField>
+
+<ParamField query="JIRA_API_TOKEN" type="string">
+  Atlassian API token for Jira Cloud authentication. Generate one at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens).
+
+  ```bash
+  export JIRA_API_TOKEN=your-atlassian-api-token
+  ```
+
+  Used together with `JIRA_EMAIL`. Not applicable for Server/DC instances.
+</ParamField>
+
+<ParamField query="JIRA_PAT" type="string">
+  Personal Access Token for Jira Server or Data Center authentication. Generate one in your Jira profile under **Profile → Personal Access Tokens**.
+
+  ```bash
+  export JIRA_PAT=your-jira-server-pat
+  ```
+
+  Use this instead of `JIRA_EMAIL` + `JIRA_API_TOKEN` when connecting to a Server or DC instance.
+</ParamField>
+
+---
+
+## Output variables
+
+These variables control ANSI styling and are read by `lib/ansi.mjs` at startup.
+
+<ParamField query="NO_COLOR" type="string">
+  When set to any non-empty value, disables all ANSI color output. Follows the [NO_COLOR](https://no-color.org) standard.
+
+  ```bash
+  NO_COLOR=1 ticketlens CNV1-2
+  ```
+</ParamField>
+
+<ParamField query="FORCE_COLOR" type="string">
+  When set to any non-empty value, forces ANSI color output even when stdout is not a TTY (for example, when piping).
+
+  ```bash
+  FORCE_COLOR=1 ticketlens CNV1-2 | less -R
+  ```
+</ParamField>
+
+<ParamField query="TERM" type="string">
+  When set to `dumb`, disables color output. This is a standard terminal capability variable honored by many CLI tools.
+
+  ```bash
+  TERM=dumb ticketlens CNV1-2
+  ```
+</ParamField>
+
+---
+
+## Resolution order
+
+When TicketLens needs Jira credentials, it checks sources in this order:
+
+| Priority | Source | Notes |
+|----------|--------|-------|
+| 1 | `--profile=NAME` flag | Explicit profile override |
+| 2 | Ticket prefix match | `PROJ-123` → profile with `PROJ` in `ticketPrefixes` |
+| 3 | Project path match | Current directory matches a profile's `projectPaths` |
+| 4 | Default profile | The `default` key in `profiles.json`, or first profile in file |
+| 5 | Environment variables | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` / `JIRA_PAT` |
+
+Env vars are only used when steps 1–4 all fail to resolve a profile.
+
+---
+
+## CI/CD example
+
+```bash
+# .env or CI secrets
+JIRA_BASE_URL=https://yourteam.atlassian.net
+JIRA_EMAIL=ci-bot@yourteam.com
+JIRA_API_TOKEN=your-atlassian-api-token
+
+# In your pipeline
+ticketlens triage --plain --static > triage-report.md
+```
+
+<Tip>
+  In CI, also set `NO_COLOR=1` or use `--plain` to prevent ANSI codes from appearing in build logs.
+</Tip>

@@ -1,0 +1,212 @@
+---
+title: "Contributing"
+description: "How to contribute to TicketLens — bug reports, feature requests, and pull requests."
+---
+
+TicketLens welcomes bug reports, feature requests, and pull requests. This page covers everything you need to get started.
+
+---
+
+## Quick setup
+
+```bash
+git clone https://github.com/ralphmoran/ticket-lens.git
+cd ticket-lens
+npm test  # 168 tests, no install needed
+```
+
+No `npm install`, no build step. TicketLens has zero npm dependencies and uses only Node.js built-ins.
+
+**Requirements:** Node.js >= 18.0.0
+
+---
+
+## Project structure
+
+```
+ticket-lens/
+├── bin/ticketlens.mjs              # CLI entry point
+├── skills/jtb/scripts/
+│   ├── fetch-ticket.mjs            # Single ticket fetch orchestrator
+│   ├── fetch-my-tickets.mjs        # Triage scan orchestrator
+│   ├── lib/                        # Core modules (one file = one job)
+│   │   ├── jira-client.mjs
+│   │   ├── brief-assembler.mjs
+│   │   ├── styled-assembler.mjs
+│   │   ├── attention-scorer.mjs
+│   │   ├── profile-resolver.mjs
+│   │   ├── code-ref-parser.mjs
+│   │   ├── adf-converter.mjs
+│   │   ├── table-formatter.mjs
+│   │   ├── ansi.mjs
+│   │   ├── vcs-detector.mjs
+│   │   └── cli.mjs
+│   └── test/                       # One test file per module
+└── fixtures/jira-fixtures/         # Test data
+```
+
+One test file per module lives in `skills/jtb/scripts/test/`.
+
+---
+
+## Running tests
+
+```bash
+npm test
+```
+
+This runs all test files via the Node.js built-in test runner (`node:test`). No test framework to install.
+
+To run a single test file:
+
+```bash
+node --test skills/jtb/scripts/test/ansi.test.mjs
+```
+
+---
+
+## Development workflow
+
+TicketLens uses test-driven development (TDD). For any change:
+
+<Steps>
+  <Step title="Write a failing test">
+    Add a test in `skills/jtb/scripts/test/<module>.test.mjs` that describes the expected behavior.
+  </Step>
+  <Step title="Make it pass">
+    Write the minimal implementation that makes the test pass.
+  </Step>
+  <Step title="Refactor">
+    Clean up the implementation, keeping tests green.
+  </Step>
+  <Step title="Run the full suite">
+    ```bash
+    npm test
+    ```
+    All 168+ tests must pass before submitting a PR.
+  </Step>
+</Steps>
+
+---
+
+## Core principles
+
+<AccordionGroup>
+  <Accordion title="Zero dependencies">
+    This is non-negotiable. TicketLens ships with zero npm dependencies and uses only Node.js built-ins. This gives you:
+
+    - Sub-second install (`npm i -g ticketlens`)
+    - Zero supply chain attack surface
+    - Every line of code is auditable
+    - No upstream breaking changes
+
+    If you need functionality that a library provides, implement the minimal subset yourself. See `ansi.mjs` — 30 lines that replace chalk — as an example.
+  </Accordion>
+  <Accordion title="One module, one job">
+    Each file in `lib/` does exactly one thing. New functionality belongs in a new module with its own test file. Do not add unrelated features to existing modules.
+  </Accordion>
+  <Accordion title="TTY-aware output">
+    All CLI output must respect terminal detection:
+
+    - **TTY** (interactive terminal): ANSI-styled output via `styled-assembler.mjs`
+    - **Piped/redirected**: Plain markdown via `brief-assembler.mjs`
+    - **`NO_COLOR` / `FORCE_COLOR` / `TERM=dumb`**: Respected by `ansi.mjs`
+
+    Never write ANSI codes to stdout without checking whether styling is enabled.
+  </Accordion>
+  <Accordion title="Jira compatibility">
+    TicketLens supports both Jira Cloud (v3 API) and Jira Server/Data Center (v2 API). Any Jira-facing change must work with both. Test with the `apiVersion` option in `jira-client.mjs`.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Making changes
+
+### Bug fixes
+
+<Steps>
+  <Step title="Open an issue">
+    Describe the bug, or reference an existing issue.
+  </Step>
+  <Step title="Write a failing test">
+    Add a test in the relevant `test/<module>.test.mjs` file that reproduces the bug.
+  </Step>
+  <Step title="Fix it">
+    Implement the fix and confirm the test passes.
+  </Step>
+  <Step title="Submit a PR">
+    Open a pull request referencing the issue.
+  </Step>
+</Steps>
+
+### New features
+
+<Steps>
+  <Step title="Open an issue first">
+    Discuss the feature before writing any code. This avoids duplicated effort and keeps scope aligned with the project direction.
+  </Step>
+  <Step title="Keep scope small">
+    One PR per feature. Large, multi-concern PRs will be asked to split.
+  </Step>
+  <Step title="Include tests">
+    Follow the patterns in existing test files. PRs without tests will not be merged.
+  </Step>
+  <Step title="Update help text">
+    If you're adding flags, update the relevant help output in `lib/help.mjs`.
+  </Step>
+</Steps>
+
+---
+
+## Code style
+
+- ESM modules (`import`/`export`, `.mjs` file extension)
+- `node:assert/strict` for test assertions
+- No TypeScript, no transpilation
+- Descriptive variable names over inline comments
+- Functions over classes unless state management requires a class
+
+---
+
+## What won't be accepted
+
+<Warning>
+  The following will not be merged, regardless of implementation quality:
+
+  - PRs that add npm dependencies
+  - Changes without tests
+  - Scope creep — keep PRs focused on one thing
+  - IDE plugins or editor integrations (these belong in separate repos)
+</Warning>
+
+---
+
+## Submitting a pull request
+
+<Steps>
+  <Step title="Fork and branch">
+    Fork the repo and create a branch from `main`.
+  </Step>
+  <Step title="Make your changes">
+    Follow the guidelines on this page.
+  </Step>
+  <Step title="Run the full test suite">
+    ```bash
+    npm test
+    ```
+    All 168+ tests must pass.
+  </Step>
+  <Step title="Push and open a PR">
+    Push your branch and open a PR with a clear description of what you changed and why.
+  </Step>
+  <Step title="Link related issues">
+    Reference any issues your PR addresses in the PR description.
+  </Step>
+</Steps>
+
+---
+
+## Questions
+
+Open a [GitHub Discussion](https://github.com/ralphmoran/ticket-lens/discussions) for questions, ideas, or general feedback.

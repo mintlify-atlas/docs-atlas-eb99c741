@@ -1,0 +1,136 @@
+---
+title: "Profiles"
+description: "Create and manage connection profiles for one or more Jira instances."
+---
+
+A profile is a named connection configuration that stores everything TicketLens needs to talk to a Jira instance: the server URL, auth type, email, credential references, optional ticket prefixes for auto-routing, project paths, and triage statuses.
+
+All profiles are stored in `~/.ticketlens/profiles.json`. Credentials are kept separately in `~/.ticketlens/credentials.json` (chmod 600).
+
+## Profile fields
+
+| Field | Type | Description |
+|---|---|---|
+| `baseUrl` | string | Full Jira URL, e.g. `https://myteam.atlassian.net` |
+| `auth` | `"cloud"` \| `"pat"` \| `"basic"` | Authentication method |
+| `email` | string | Jira account email (Cloud) or username (Server/DC basic auth) |
+| `ticketPrefixes` | string[] | Ticket key prefixes that auto-route to this profile (e.g. `["PROJ", "OPS"]`) |
+| `projectPaths` | string[] | Local directory paths that auto-route to this profile when you run commands from them |
+| `triageStatuses` | string[] | Jira statuses scanned by `ticketlens triage` |
+| `cacheTtl` | string | Brief cache TTL — e.g. `4h`, `1d`, `7d`, `30d`, `0` to disable. Pro only; free tier is fixed at `4h`. |
+
+## Creating a profile
+
+Run the guided setup wizard:
+
+```bash
+ticketlens init
+```
+
+The wizard collects:
+
+<Steps>
+  <Step title="Profile name">
+    A lowercase identifier used in CLI flags and file paths (e.g. `work`, `acme`). Only letters, numbers, hyphens, and underscores are accepted.
+  </Step>
+  <Step title="Jira URL">
+    You can type a bare hostname — TicketLens probes `https://` then `http://` automatically and uses whichever responds. Atlassian Cloud URLs (`*.atlassian.net`) are auto-detected.
+  </Step>
+  <Step title="Auth type">
+    Auto-detected for Cloud (email + API token). For Server and Data Center you choose between Personal Access Token (PAT) or Basic auth (username + password).
+  </Step>
+  <Step title="Credentials">
+    Entered masked. On a connection failure, a retry menu lets you fix the URL, credentials, or skip — all inputs are pre-populated.
+  </Step>
+  <Step title="Optional settings">
+    Ticket prefixes, project path, and triage statuses. Statuses are validated live against your Jira instance and auto-corrected if the casing is off.
+  </Step>
+</Steps>
+
+<Tip>
+  You can run `ticketlens init` multiple times to add more profiles. The wizard asks "Configure another connection?" after each successful save.
+</Tip>
+
+## Editing a profile
+
+```bash
+ticketlens config                  # Edit the active profile
+ticketlens config --profile=acme  # Edit a specific profile by name
+```
+
+The config wizard pre-populates every field with the current value. Pressing Enter keeps it unchanged.
+
+**Merge semantics:** Adding ticket prefixes or triage statuses during `config` appends to the existing list — it never replaces it. Partial status matching resolves inputs like `QA` to `QA Testing` if that's the exact name in your Jira instance.
+
+<Note>
+  Connection fields (URL, auth type, credentials) are only re-tested when you change them. Unchanged connections skip the live test.
+</Note>
+
+## Listing profiles
+
+```bash
+ticketlens profiles        # Formatted list
+ticketlens ls              # Alias
+ticketlens profiles --plain  # Tab-separated output for scripts and pipes
+```
+
+## Switching the active profile
+
+```bash
+ticketlens switch
+```
+
+Opens an interactive arrow-key panel to select which profile is active. The active profile is used as the default when no other resolution method applies.
+
+You can also press `p` inside the `ticketlens triage` interactive view to switch profiles without leaving the screen.
+
+## Deleting a profile
+
+```bash
+ticketlens delete <NAME>
+```
+
+Removes the profile from `profiles.json` and its credentials entry from `credentials.json`. In a TTY the command prompts for confirmation before deleting.
+
+## Example profiles.json
+
+```json
+{
+  "profiles": {
+    "myteam": {
+      "baseUrl": "https://myteam.atlassian.net",
+      "auth": "cloud",
+      "email": "you@myteam.com",
+      "ticketPrefixes": ["PROJ", "OPS"],
+      "projectPaths": ["~/projects/myteam-app"],
+      "triageStatuses": ["In Progress", "Code Review", "QA Testing"]
+    },
+    "client": {
+      "baseUrl": "https://jira.client.com",
+      "auth": "server",
+      "email": "yourname",
+      "ticketPrefixes": ["ACME", "SHOP"],
+      "projectPaths": ["~/projects/client-app"],
+      "triageStatuses": ["In Progress", "In Development", "QA"]
+    }
+  }
+}
+```
+
+## Profile resolution order
+
+When you run a command, TicketLens picks the profile using this priority order:
+
+| Priority | Method | Example |
+|---|---|---|
+| 1 | `--profile=NAME` flag | `ticketlens CNV1-2 --profile=client` |
+| 2 | Ticket prefix match | `ticketlens CNV1-2` → prefix `PROJ` → `myteam` |
+| 3 | Project path match | Running `triage` from `~/projects/myteam-app` → `myteam` |
+| 4 | First (or default) profile in file | Used when nothing else matches |
+| 5 | Environment variables | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` / `JIRA_PAT` |
+
+<Note>
+  If you pass `--profile=NAME` and that profile does not exist, TicketLens shows a "did you mean" suggestion and exits — it does not fall back to env vars.
+</Note>
+
+For a detailed walkthrough of multi-profile routing, see [Multi-profile setup](/configuration/multi-profile).

@@ -1,0 +1,115 @@
+---
+title: "Cache"
+description: "Manage the local brief and attachment cache to control disk usage and freshness."
+---
+
+TicketLens caches two types of data locally to avoid redundant Jira API calls and attachment downloads.
+
+## What is cached
+
+**Briefs** are the structured ticket summaries produced after each fetch. They are stored at:
+
+```
+~/.ticketlens/cache/PROFILE/TICKET-KEY/brief.json
+```
+
+**Attachments** are files downloaded from Jira tickets. They are stored at:
+
+```
+~/.ticketlens/cache/TICKET-KEY/
+```
+
+### Cache TTL
+
+| Tier | Default TTL | Configurable values |
+|------|-------------|---------------------|
+| Free | 4 hours (fixed) | — |
+| Pro | 4 hours | `4h`, `1d`, `7d`, `30d`, `0` (disable) |
+
+Pro users can set `cacheTtl` per profile via `ticketlens config`. Set `0` to disable brief caching entirely — every fetch will hit the Jira API directly.
+
+## Checking cache size
+
+```bash
+ticketlens cache size
+```
+
+Shows disk usage for all cached briefs and attachments, grouped by profile and ticket key.
+
+```bash
+ticketlens cache size --profile=acme
+```
+
+Filters the output to one profile only.
+
+### Flags
+
+<ParamField path="query.profile" type="string">
+  Filter disk usage output to a single profile. Matches by ticket prefix against the profile's configured `ticketPrefixes`.
+</ParamField>
+
+## Clearing the cache
+
+```bash
+ticketlens cache clear
+```
+
+In a TTY with multiple profiles, opens an interactive picker so you can choose which profile's cache to clear. Prompts for confirmation before deleting.
+
+```bash
+ticketlens clear
+```
+
+Alias for `ticketlens cache clear`.
+
+### Targeted clear operations
+
+<CodeGroup>
+
+```bash one ticket
+ticketlens cache clear CNV1-2
+```
+
+```bash one profile
+ticketlens cache clear --profile=acme
+```
+
+```bash by age
+ticketlens cache clear --older-than=7d
+```
+
+```bash skip confirmation (CI-safe)
+ticketlens cache clear --older-than=30d --yes
+```
+
+</CodeGroup>
+
+Age units for `--older-than`:
+
+| Unit | Meaning |
+|------|---------|
+| `d` | Days |
+| `m` | Months (30 days) |
+| `y` | Years (365 days) |
+
+### Flags
+
+<ParamField path="query.profile" type="string">
+  Limit the clear operation to files belonging to a single profile, identified by ticket prefix.
+</ParamField>
+
+<ParamField path="query.older-than" type="string">
+  Delete only files whose modification time is older than the given age. Accepts a number followed by a unit: `7d`, `1m`, `1y`.
+</ParamField>
+
+<ParamField path="query.yes" type="boolean" default="false">
+  Skip the confirmation prompt. Safe for use in CI pipelines and scripts. Short form: `-y`.
+</ParamField>
+
+## Clearing brief cache
+
+When `cache clear` removes attachment files for a ticket, it also clears the corresponding brief cache entry for that ticket across all profiles. You do not need to clear briefs and attachments separately.
+
+<Warning>
+Cache clear operations cannot be undone. The next fetch for any cleared ticket will re-download from Jira.
+</Warning>

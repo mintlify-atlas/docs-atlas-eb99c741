@@ -1,0 +1,95 @@
+---
+title: "CI/CD & automation"
+description: "Pipe TicketLens output into scripts, cron jobs, and CI workflows."
+---
+
+TicketLens is designed to be scriptable. All commands write to stdout, exit with standard codes, and accept a `--plain` flag that strips ANSI color codes for safe use in pipes, cron jobs, and CI environments.
+
+<Note>
+  Always use `--plain` when piping TicketLens output. Without it, styled output may include ANSI escape codes that corrupt downstream tools.
+</Note>
+
+## Pipe to LLM tools
+
+Pass a ticket brief or triage summary directly to any CLI LLM tool:
+
+```bash
+ticketlens PROJ-123 --plain | llm "Summarize this ticket in 3 bullets"
+ticketlens triage --plain | llm "Which ticket is most urgent and why?"
+```
+
+## Pipe to clipboard or file
+
+```bash
+# Copy to clipboard (macOS)
+ticketlens PROJ-123 --plain | pbcopy
+
+# Save to a file
+ticketlens PROJ-123 --plain > brief.md
+```
+
+## Scheduled digest with cron
+
+<Tip>
+  Use cron to generate a morning digest of your assigned tickets without keeping a terminal open. The `--plain` flag ensures the output is clean markdown.
+</Tip>
+
+```bash
+# Add to crontab (crontab -e) — runs weekdays at 9 AM
+0 9 * * 1-5 ticketlens triage --plain > ~/digest-$(date +%F).md
+```
+
+This creates a dated markdown file each weekday morning, e.g. `~/digest-2026-03-30.md`.
+
+## CI environment configuration
+
+TicketLens does not require the interactive setup wizard in CI. Set environment variables directly in your CI provider's secret store:
+
+```bash
+# Jira Cloud
+JIRA_BASE_URL=https://yourteam.atlassian.net
+JIRA_EMAIL=ci-bot@yourteam.com
+JIRA_API_TOKEN=your-api-token
+
+# Jira Server / Data Center
+JIRA_BASE_URL=https://jira.yourcompany.com
+JIRA_PAT=your-personal-access-token
+```
+
+When these variables are set and no `~/.ticketlens/profiles.json` is present, TicketLens uses them automatically.
+
+## Non-TTY environments
+
+In CI runners and other non-interactive environments, use `--static` with the triage command to suppress the interactive terminal UI:
+
+```bash
+ticketlens triage --plain --static
+```
+
+`--static` outputs a plain table instead of the interactive `↑/↓` navigator — safe for any environment that isn't a real TTY.
+
+## Cache management in CI
+
+Stale cache files accumulate over time. Use `--yes` to skip the confirmation prompt in scripts:
+
+```bash
+ticketlens cache clear --older-than=30d --yes
+```
+
+Add this to a weekly CI job or cron entry to keep the cache clean without any interactive prompt.
+
+<CodeGroup>
+
+```bash Weekly cache cleanup (cron)
+# Runs every Sunday at midnight
+0 0 * * 0 ticketlens cache clear --older-than=30d --yes
+```
+
+```bash CI step (shell script)
+#!/bin/bash
+set -e
+ticketlens cache clear --older-than=30d --yes
+ticketlens triage --plain --static > triage-report.md
+```
+
+</CodeGroup>

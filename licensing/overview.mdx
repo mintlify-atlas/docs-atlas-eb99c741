@@ -1,0 +1,89 @@
+---
+title: "Plans & pricing"
+description: "TicketLens is free to use. Upgrade to Pro or Team for advanced features."
+---
+
+<Note>
+  The free tier includes full CLI functionality — fetch, triage, cache, and multi-profile support. No account or license key required.
+</Note>
+
+TicketLens is available on three tiers. Pro and Team features are unlocked by activating a license key — see [Activate a license](/licensing/activate) for instructions.
+
+## Tiers
+
+<CardGroup cols={3}>
+  <Card title="Free" icon="circle">
+    No cost, forever.
+
+    - CLI fetch and triage
+    - Depth 0 and depth 1 traversal
+    - 4-hour fixed cache TTL
+    - 3 compliance checks/month
+    - Multi-profile support
+  </Card>
+  <Card title="Pro" icon="star" href="https://ticketlens.dev/pricing">
+    $8 / month
+
+    - Everything in Free
+    - Depth 2 traversal (linked-of-linked)
+    - Configurable cache TTL
+    - Unlimited compliance checks
+    - Scheduled triage digest
+    - Multi-project triage
+    - Custom attention rules
+    - Ticket history tracking
+    - AI ticket summary
+  </Card>
+  <Card title="Team" icon="users" href="https://ticketlens.dev/pricing">
+    $15 / seat / month
+
+    - Everything in Pro
+    - `--assignee` flag
+    - `--sprint` flag
+    - `--project`, `--label`, `--priority` filters
+    - Triage export (CSV/JSON)
+    - Team triage dashboard
+    - Slack/Teams alerts
+    - Brief templates
+    - Response time metrics
+  </Card>
+</CardGroup>
+
+## Feature comparison
+
+| Feature | Free | Pro | Team |
+|---|:---:|:---:|:---:|
+| CLI fetch + triage | ✓ | ✓ | ✓ |
+| Multi-profile support | ✓ | ✓ | ✓ |
+| Depth 0 and 1 traversal | ✓ | ✓ | ✓ |
+| 4-hour cache TTL | ✓ | ✓ | ✓ |
+| Compliance checks | 3/month | Unlimited | Unlimited |
+| Depth 2 traversal (linked-of-linked) | — | ✓ | ✓ |
+| Configurable cache TTL (4h / 1d / 7d / 30d / off) | — | ✓ | ✓ |
+| Scheduled triage digest | — | Coming soon | Coming soon |
+| Multi-project triage | — | ✓ | ✓ |
+| Custom attention rules | — | ✓ | ✓ |
+| Ticket history tracking | — | ✓ | ✓ |
+| AI ticket summary | — | Coming soon | Coming soon |
+| `--assignee` flag | — | — | ✓ |
+| `--sprint` flag | — | — | ✓ |
+| `--project` / `--label` / `--priority` filters | — | — | ✓ |
+| Triage export (CSV / JSON) | — | — | ✓ |
+| Team triage dashboard | — | — | ✓ |
+| Slack / Teams alerts | — | — | ✓ |
+| Brief templates | — | — | ✓ |
+| Response time metrics | — | — | ✓ |
+
+<Note>
+  "Coming soon" features are planned for Phase B / B.5 of the roadmap. Scheduled triage digest, compliance check, and AI ticket summary will roll out in a future release.
+</Note>
+
+## Activating a license
+
+Pro and Team features are gated by license key. Once you have a key from [ticketlens.dev/pricing](https://ticketlens.dev/pricing), run:
+
+```bash
+ticketlens activate <LICENSE-KEY>
+```
+
+See [Activate a license](/licensing/activate) for full details, including how to check your current status and what to do if a license expires.

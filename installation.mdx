@@ -1,0 +1,65 @@
+---
+title: "Installation"
+description: "Install TicketLens globally via npm or run it without installing using npx."
+---
+
+## Requirements
+
+TicketLens requires **Node.js >= 18**. Check your version:
+
+```bash
+node --version
+```
+
+Download Node.js at [nodejs.org](https://nodejs.org) if you need to install or upgrade it.
+
+## Install
+
+<CodeGroup>
+
+```bash npm (global install)
+npm install -g ticketlens
+```
+
+```bash npx (no install)
+npx ticketlens init
+```
+
+</CodeGroup>
+
+The global install makes the `ticketlens` command available in any terminal session. Use `npx` if you want to run TicketLens without a global install, or if you're trying it out before committing.
+
+## Verify the install
+
+```bash
+ticketlens --version
+```
+
+This prints the installed version, for example `ticketlens v0.1.0`.
+
+<Note>
+  TicketLens has zero npm dependencies — it uses only Node.js built-ins. There is nothing else to install and no `node_modules` directory. Every line of code is auditable and the install completes in under a second.
+</Note>
+
+## Upgrade
+
+```bash
+npm update -g ticketlens
+```
+
+To check what version is currently installed before upgrading:
+
+```bash
+ticketlens --version
+npm show ticketlens version
+```
+
+## After installing
+
+Once installed, run the setup wizard to connect to your Jira instance:
+
+```bash
+ticketlens init
+```
+
+The wizard walks you through your Jira URL, auth type, credentials, and a live connection test. See [Quick start](/quickstart) for a step-by-step walkthrough.

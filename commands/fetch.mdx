@@ -1,0 +1,123 @@
+---
+title: "Fetch a ticket"
+description: "Fetch a Jira ticket and its linked issues as a structured brief ready for AI tools."
+---
+
+Fetching a ticket downloads its description, comments, attachments, and linked issues, then outputs a clean, compressed brief to stdout. The brief is optimized for AI tools: 60–80% fewer tokens than raw Jira JSON.
+
+## Basic usage
+
+```bash
+ticketlens PROJ-123
+ticketlens get PROJ-123
+```
+
+Both forms are equivalent. `get` is an explicit alias for the fetch command.
+
+<Note>
+  `--project=NAME` is also accepted as an alias for `--profile=NAME` for backward compatibility. TicketLens prints a hint when you use it.
+</Note>
+
+## Traversal depth
+
+Use `--depth` to control how many levels of linked tickets are included.
+
+| Depth | Scope |
+|-------|-------|
+| `0` | Target ticket only: description, comments, attachments |
+| `1` | + linked tickets: descriptions and comments _(default)_ |
+| `2` | + linked-of-linked: key and summary only _(Pro)_ |
+
+```bash
+ticketlens PROJ-123 --depth=0   # Target ticket only — fastest
+ticketlens PROJ-123 --depth=1   # + linked ticket details (default)
+ticketlens PROJ-123 --depth=2   # + linked-of-linked [Pro]
+```
+
+<Note>
+At any depth, TicketLens fetches at most 15 tickets total. Circular references between linked issues are handled automatically.
+</Note>
+
+## Flags
+
+<ParamField path="query.depth" type="number" default="1">
+  Traversal depth. `0` fetches the target ticket only. `1` includes linked tickets' descriptions and comments. `2` includes linked-of-linked (key and summary only). Depth 2 requires a Pro license.
+</ParamField>
+
+<ParamField path="query.plain" type="boolean" default="false">
+  Output plain markdown without ANSI color codes. Pipe-safe and LLM-ready. Automatically applied when stdout is not a TTY.
+</ParamField>
+
+<ParamField path="query.styled" type="boolean" default="false">
+  Force ANSI color output even when piping to a file or another process. Overrides the auto-detection that disables color in non-TTY contexts.
+</ParamField>
+
+<ParamField path="query.profile" type="string">
+  Force a specific profile by name, bypassing the automatic resolution order. Useful when multiple profiles share the same ticket prefix.
+</ParamField>
+
+<ParamField path="query.no-cache" type="boolean" default="false">
+  Bypass the brief cache and re-fetch from Jira. Also re-downloads any attachments. Use this to get the latest ticket state.
+</ParamField>
+
+<ParamField path="query.no-attachments" type="boolean" default="false">
+  Skip downloading attachments entirely. The brief still includes attachment metadata, but files are not written to disk.
+</ParamField>
+
+## Cache behavior
+
+After the first fetch, the ticket brief is written to:
+
+```
+~/.ticketlens/cache/PROFILE/TICKET-KEY/brief.json
+```
+
+The cache is depth-aware: a depth-1 fetch does not reuse a depth-0 cache entry. The default TTL is **4 hours**. Pro users can configure a custom TTL per profile (`4h`, `1d`, `7d`, `30d`, or `0` to disable) using `ticketlens config`.
+
+On a cache hit, a dim notice is printed to stderr:
+
+```
+  ○ CNV1-2 · from cache (12m ago)  ·  --no-cache to refresh
+```
+
+The brief is written to stdout as normal — the cache is transparent to pipelines.
+
+## Attachment behavior
+
+Attachments are downloaded to:
+
+```
+~/.ticketlens/cache/TICKET-KEY/
+```
+
+Files over **10 MB** are skipped. Claude Code reads images multimodally, extracts text from PDFs, and reads plain text files as context. Absolute paths to downloaded files are listed in the brief.
+
+Use `--no-attachments` to skip downloads when you only need the text brief, or when running in CI.
+
+## Pipe examples
+
+Use `--plain` to strip ANSI codes for clean output in pipelines:
+
+<CodeGroup>
+
+```bash copy to clipboard
+ticketlens PROJ-123 --plain | pbcopy
+```
+
+```bash save to file
+ticketlens PROJ-123 --plain > brief.md
+```
+
+```bash pipe to LLM tool
+ticketlens PROJ-123 --plain | llm "Summarize this ticket in 3 bullets"
+```
+
+```bash combine flags
+ticketlens PROJ-123 --depth=2 --profile=acme --plain
+```
+
+</CodeGroup>
+
+<Tip>
+`--plain` is automatically applied when stdout is not a TTY, so most pipeline usage works without the flag. Use `--styled` to force color in a context where you want it — for example, when previewing output with a pager that supports ANSI.
+</Tip>

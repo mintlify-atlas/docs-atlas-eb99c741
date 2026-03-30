@@ -1,0 +1,186 @@
+---
+title: "Multi-profile setup"
+description: "Connect multiple Jira instances simultaneously and auto-route tickets to the right profile."
+---
+
+TicketLens supports any number of profiles, each pointing to a different Jira instance. Common use cases:
+
+<CardGroup cols={3}>
+  <Card title="Multiple clients" icon="briefcase">
+    Contractor working across several client Jira instances from the same machine.
+  </Card>
+  <Card title="Employer + client" icon="building">
+    Personal employer Jira alongside a client engagement with separate ticket namespaces.
+  </Card>
+  <Card title="Multiple projects" icon="folder">
+    Different Jira projects in different repositories, each needing its own credentials.
+  </Card>
+</CardGroup>
+
+## Adding profiles
+
+Run `ticketlens init` once per Jira instance. You can chain them in a single session — the wizard asks "Configure another connection?" after each successful save.
+
+```bash
+ticketlens init
+```
+
+See [Profiles](/configuration/profiles) for a full walkthrough of the wizard.
+
+## Profile resolution order
+
+Every time you run a TicketLens command, it determines which profile to use by working through this priority list:
+
+| Priority | Method | Example |
+|---|---|---|
+| 1 | `--profile=NAME` flag | `ticketlens CNV1-2 --profile=client` |
+| 2 | Ticket prefix match | `ticketlens CNV1-2` → prefix `PROJ` → `myteam` |
+| 3 | Project path match | Running `triage` from `~/projects/myteam-app` → `myteam` |
+| 4 | First (or default) profile in file | Fallback when nothing else matches |
+| 5 | Environment variables | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` / `JIRA_PAT` |
+
+The first matching rule wins. You rarely need `--profile` once `ticketPrefixes` and `projectPaths` are configured.
+
+## Auto-routing by ticket prefix
+
+Set `ticketPrefixes` on a profile to route any ticket whose key starts with that prefix to the correct profile automatically.
+
+```json
+{
+  "profiles": {
+    "myteam": {
+      "ticketPrefixes": ["PROJ", "OPS"]
+    },
+    "client": {
+      "ticketPrefixes": ["ACME", "SHOP"]
+    }
+  }
+}
+```
+
+With this config:
+
+```bash
+ticketlens PROJ-42    # → myteam profile
+ticketlens ACME-7     # → client profile
+ticketlens OPS-100    # → myteam profile
+```
+
+No flag required.
+
+<Note>
+  If a prefix matches more than one profile, TicketLens uses the first match and prints a warning. Use `--profile=NAME` to override when prefixes overlap.
+</Note>
+
+You can add prefixes to an existing profile without re-running `init`:
+
+```bash
+ticketlens config --profile=myteam
+# At the "Ticket prefixes" prompt, type new prefixes — they are merged with existing ones
+```
+
+## Auto-routing by project path
+
+Set `projectPaths` to route commands run from a specific directory to the right profile.
+
+```json
+{
+  "profiles": {
+    "myteam": {
+      "projectPaths": ["~/projects/myteam-app"]
+    },
+    "client": {
+      "projectPaths": ["~/projects/client-app"]
+    }
+  }
+}
+```
+
+Longest prefix match wins, so a path like `~/projects/myteam-app/backend` correctly resolves to `myteam`.
+
+Path routing is especially useful for `ticketlens triage`, which does not take a ticket key argument:
+
+```bash
+cd ~/projects/myteam-app
+ticketlens triage          # → myteam profile, no flag needed
+
+cd ~/projects/client-app
+ticketlens triage          # → client profile
+```
+
+## Full example
+
+**~/.ticketlens/profiles.json**
+
+```json
+{
+  "profiles": {
+    "myteam": {
+      "baseUrl": "https://myteam.atlassian.net",
+      "auth": "cloud",
+      "email": "you@myteam.com",
+      "ticketPrefixes": ["PROJ", "OPS"],
+      "projectPaths": ["~/projects/myteam-app"],
+      "triageStatuses": ["In Progress", "Code Review", "QA Testing"]
+    },
+    "client": {
+      "baseUrl": "https://jira.client.com",
+      "auth": "server",
+      "email": "yourname",
+      "ticketPrefixes": ["ACME", "SHOP"],
+      "projectPaths": ["~/projects/client-app"],
+      "triageStatuses": ["In Progress", "In Development", "QA"]
+    }
+  }
+}
+```
+
+**~/.ticketlens/credentials.json**
+
+```json
+{
+  "myteam": { "apiToken": "your-atlassian-api-token" },
+  "client":  { "pat": "your-jira-server-pat" }
+}
+```
+
+Both files are chmod 600 — owner read/write only.
+
+## Switching profiles interactively
+
+```bash
+ticketlens switch
+```
+
+Opens an arrow-key panel listing all configured profiles. Select one to make it the default for commands that don't match by prefix or path.
+
+You can also press `p` inside the `ticketlens triage` interactive view to switch profiles without leaving the screen.
+
+## Listing all profiles
+
+```bash
+ticketlens profiles        # Formatted table
+ticketlens ls              # Alias
+ticketlens profiles --plain  # Tab-separated — useful for scripts
+```
+
+## Per-profile triage statuses
+
+Each profile has its own `triageStatuses` list. This matters when your team and your client use different status names for equivalent workflow stages.
+
+```json
+"myteam":  { "triageStatuses": ["In Progress", "Code Review", "QA Testing"] },
+"client":  { "triageStatuses": ["In Progress", "In Development", "QA"] }
+```
+
+`ticketlens triage` uses the statuses from whichever profile is resolved for that run.
+
+**Merge semantics:** Running `ticketlens config` to add statuses appends new entries to the existing list — it never replaces it. Partial matching resolves `QA` to `QA Testing` when that is the exact status name in the Jira instance. Status mismatch auto-fix also runs during triage: if a configured status no longer matches Jira's casing, triage shows a diff and offers to update your profile in place.
+
+<Tip>
+  You can override the statuses for a single triage run without editing your profile:
+
+  ```bash
+  ticketlens triage --status="Code Review,QA Testing"
+  ```
+</Tip>

@@ -1,0 +1,148 @@
+---
+title: "Profile management"
+description: "Create, edit, switch, and delete Jira connection profiles from the command line."
+---
+
+A profile stores the connection details for one Jira instance: URL, auth type, credentials reference, ticket prefixes, project paths, and triage statuses. You can configure as many profiles as you need and switch between them at any time.
+
+Profile data lives in two files:
+
+```
+~/.ticketlens/
+├── profiles.json       # Profile config (URL, auth type, prefixes, statuses)
+└── credentials.json    # API tokens and PATs (chmod 600)
+```
+
+`credentials.json` is created with `chmod 600` and is never written to `profiles.json`.
+
+## Creating a profile
+
+```bash
+ticketlens init
+```
+
+Runs an interactive wizard that collects:
+
+- **Profile name** — a short identifier used with `--profile=NAME`
+- **Jira URL** — bare hostnames are accepted; HTTPS is probed first, then HTTP
+- **Auth type** — auto-detected from the URL (Cloud = API token, Server/Data Center = PAT)
+- **Credentials** — masked input; stored in `~/.ticketlens/credentials.json`
+- **Ticket prefixes** _(optional)_ — e.g. `PROJ`, `OPS`; used for automatic profile routing
+- **Project paths** _(optional)_ — local paths that auto-select this profile when you run `triage` from within them
+- **Triage statuses** _(optional)_ — statuses to scan; defaults to `In Progress`, `Code Review`, `QA`
+
+After collecting inputs, `init` runs a live connection test against your Jira instance.
+
+### Connection retry menu
+
+If the connection test fails, a menu appears with all inputs pre-populated:
+
+| Option | Action |
+|--------|--------|
+| Retry | Try again with the same credentials (useful if VPN just connected) |
+| Edit credentials | Return to the credentials prompt |
+| Edit from URL | Return to the URL prompt |
+| Skip | Exit without saving |
+
+## Switching profiles
+
+```bash
+ticketlens switch
+```
+
+Opens an arrow-key panel listing all configured profiles. Selecting one sets it as the active default for subsequent commands.
+
+## Editing a profile
+
+```bash
+ticketlens config
+ticketlens config --profile=acme
+```
+
+Opens the same wizard fields as `init`, pre-populated with current values. Omitting `--profile` edits the active profile.
+
+**Merge semantics:** new ticket prefixes and triage statuses are added to the existing lists, never replaced. Partial matches are resolved — entering `QA` will match `QA Testing` if that status already exists in your Jira instance.
+
+### Flags
+
+<ParamField path="query.profile" type="string">
+  Edit a specific profile by name instead of the active one.
+</ParamField>
+
+## Listing profiles
+
+```bash
+ticketlens profiles
+ticketlens ls
+```
+
+Prints a table of all configured profiles with their URL, ticket prefixes, and triage statuses. The active profile is marked with a green `●`.
+
+```bash
+ticketlens profiles --plain
+```
+
+Outputs tab-separated values — one profile per line — suitable for shell scripts and pipelines. Columns: `name`, `active|inactive`, `url`, `prefixes`, `statuses`.
+
+### Flags
+
+<ParamField path="query.plain" type="boolean" default="false">
+  Tab-separated output, one profile per line. Suppresses ANSI color and table formatting.
+</ParamField>
+
+## Deleting a profile
+
+```bash
+ticketlens delete <NAME>
+```
+
+Removes the profile from `profiles.json` and its credentials from `credentials.json`. In a TTY, you are prompted to confirm before anything is deleted:
+
+```
+  Delete profile acme? This cannot be undone.  y/N
+```
+
+In non-TTY mode (scripts, CI), the command exits without prompting and does not delete unless you explicitly provide confirmation through stdin.
+
+<Warning>
+Deleting a profile does not remove its cached briefs or attachments from `~/.ticketlens/cache/`. Run `ticketlens cache clear --profile=NAME` first if you want to free that disk space.
+</Warning>
+
+## Profile resolution order
+
+When you run a command without `--profile`, TicketLens resolves the profile automatically:
+
+| Priority | Method | Example |
+|----------|--------|---------|
+| 1 | `--profile=NAME` flag | `ticketlens CNV1-2 --profile=client` |
+| 2 | Ticket prefix match | `ticketlens CNV1-2` → prefix `CNV` → matching profile |
+| 3 | Project path match | `triage` in `~/projects/myteam-app` → profile with that path |
+| 4 | First profile in file | Default when nothing else matches |
+| 5 | Environment variables | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` / `JIRA_PAT` |
+
+If multiple profiles share the same ticket prefix and you are in a TTY, TicketLens prompts you to choose rather than silently picking the first match.
+
+## Example profiles.json
+
+```json
+{
+  "profiles": {
+    "myteam": {
+      "baseUrl": "https://myteam.atlassian.net",
+      "auth": "cloud",
+      "email": "you@myteam.com",
+      "ticketPrefixes": ["PROJ", "OPS"],
+      "projectPaths": ["~/projects/myteam-app"],
+      "triageStatuses": ["In Progress", "Code Review", "QA Testing"]
+    },
+    "client": {
+      "baseUrl": "https://jira.client.com",
+      "auth": "server",
+      "email": "yourname",
+      "ticketPrefixes": ["ACME", "SHOP"],
+      "projectPaths": ["~/projects/client-app"],
+      "triageStatuses": ["In Progress", "In Development", "QA"]
+    }
+  }
+}
+```

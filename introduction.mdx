@@ -1,0 +1,73 @@
+---
+title: "Introduction"
+description: "TicketLens — a local-first Jira CLI that gives your AI tools clean ticket context without leaving your terminal."
+---
+
+TicketLens is a local-first Jira CLI that preprocesses ticket context on your machine and hands your AI tools a clean, compressed brief — instead of dumping raw Jira API JSON into your session. It supports Jira Cloud, Server, and Data Center, works with any AI tool that accepts text, and runs independently of any AI session.
+
+## What TicketLens does
+
+When you run `ticketlens PROJ-123`, TicketLens fetches the ticket from your Jira instance, follows linked issues to the depth you specify, downloads any attachments, and assembles a structured brief. That brief is written to a local cache and printed to your terminal — ready to paste, pipe, or pass to an AI tool.
+
+Three core workflows:
+
+- **Fetch ticket briefs** — `ticketlens PROJ-123` pulls a ticket and its linked issues as a single, structured document. Attachments (images, PDFs, text files) download locally so Claude Code can read them as context.
+- **Triage your queue** — `ticketlens triage` scans all tickets assigned to you across configured statuses, flags tickets needing a response (someone else commented recently) and aging tickets (no activity for N days), and presents them in an interactive table.
+- **Attach files for AI context** — attachments download to `~/.ticketlens/cache/TICKET-KEY/` and are listed in the brief as absolute paths. Claude Code reads images multimodally, extracts text from PDFs, and reads plain text files before planning.
+
+## Key benefits
+
+**Privacy** — ticket content never leaves your machine. There is no cloud relay and nothing is sent to Anthropic or any other provider.
+
+**60–80% token savings** — TicketLens produces structured briefs instead of verbose Jira API JSON. A 4-hour cache means repeated fetches for the same ticket are instant and free.
+
+**Zero npm dependencies** — TicketLens runs on Node.js built-ins only. Install is sub-second and there is no supply chain risk.
+
+**Multi-profile** — connect multiple Jira instances simultaneously. Profiles auto-route by ticket prefix (e.g. `PROJ` → `myteam`, `ACME` → `client`) or by your current working directory.
+
+## Jira compatibility
+
+TicketLens works with all three Jira deployment types:
+
+| Deployment | Auth type | API |
+|---|---|---|
+| Jira Cloud (`*.atlassian.net`) | Email + API token | v3 |
+| Jira Server (self-hosted) | Username + password or PAT | v2 |
+| Jira Data Center | Personal access token | v2 |
+
+Auth type is auto-detected from the URL during `ticketlens init`.
+
+## Two modes
+
+**CLI standalone** — all `ticketlens` commands work independently in any terminal. Output is pipe-safe with `--plain`: pipe to a file, clipboard, or any LLM tool.
+
+**`/jtb` Claude Code slash command** — installs as a Claude Code slash command that fetches full ticket context and drops a structured implementation brief directly into your session, then enters plan mode. Requires [Claude Code](https://claude.ai/code).
+
+## Explore
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install TicketLens and fetch your first ticket brief in under two minutes.
+  </Card>
+  <Card title="Fetch a ticket" icon="ticket" href="/commands/fetch">
+    Fetch flags, depth levels, caching, and attachment options.
+  </Card>
+  <Card title="Triage" icon="list-check" href="/commands/triage">
+    Scan your assigned tickets and surface what needs attention.
+  </Card>
+  <Card title="Claude Code integration" icon="robot" href="/integrations/claude-code">
+    Install `/jtb` and drop ticket context directly into your AI session.
+  </Card>
+</CardGroup>
+
+## Licensing
+
+TicketLens is free to use. Two paid tiers unlock additional capabilities:
+
+| Tier | Price | Key additions |
+|---|---|---|
+| Free | $0 | Depth 0–1, fixed 4h cache TTL, full fetch and triage |
+| Pro | $8/mo | Depth 2 (linked-of-linked), configurable cache TTL, multi-project triage |
+| Team | $15/seat/mo | `--assignee`, `--sprint`, `--export` flags, team dashboard |
+
+Activate a license with `ticketlens activate <LICENSE-KEY>`. Check your current tier with `ticketlens license`.
